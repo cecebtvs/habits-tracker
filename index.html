@@ -63,14 +63,45 @@
       cursor: pointer;
     }
 
-    /* Seuls le nom et la case sont barrés et estompés, pas la flamme */
-    li:has(input:checked) .nom {
+    /* Une habitude faite : seuls le nom et la case sont barrés et estompés */
+    li.fait .nom {
       text-decoration: line-through;
       opacity: 0.5;
     }
 
-    li:has(input:checked) input[type="checkbox"] {
+    li.fait input[type="checkbox"] {
       opacity: 0.5;
+    }
+
+    /* ---------- Compteurs ---------- */
+
+    .ligne-compteur .nom {
+      flex: 1;
+    }
+
+    .controles {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .bouton-compteur {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid #e99b92;
+      background-color: white;
+      color: #e99b92;
+      font-size: 20px;
+      line-height: 1;
+      padding: 0;
+    }
+
+    .valeur {
+      min-width: 70px;
+      text-align: center;
+      font-size: 14px;
+      color: #555;
     }
 
     /* ---------- Titre avec flèches ---------- */
@@ -96,7 +127,6 @@
       padding: 0 16px;
     }
 
-    /* Flèche « suivant » grisée quand on est déjà sur aujourd'hui */
     .fleche:disabled {
       opacity: 0.3;
     }
@@ -269,12 +299,20 @@
       font-size: 15px;
     }
 
+    /* Une habitude en mode modification : une petite fiche sur plusieurs rangées */
     .ligne-edition {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+    }
+
+    .rangee {
+      display: flex;
+      align-items: center;
       gap: 6px;
     }
 
-    .champ-nom,
-    .champ-categorie {
+    .ligne-edition input {
       font-size: 15px;
       padding: 6px 8px;
       border: 1px solid #f8c1bb;
@@ -283,7 +321,7 @@
     }
 
     .champ-nom {
-      flex: 2;
+      flex: 1;
     }
 
     .champ-categorie {
@@ -291,11 +329,41 @@
       color: #c97a70;
     }
 
+    .champ-objectif {
+      width: 70px;
+    }
+
+    .champ-unite {
+      width: 70px;
+    }
+
     .supprimer {
       background: none;
       border: none;
       font-size: 20px;
       color: #e99b92;
+    }
+
+    /* Les 7 boutons des jours de la semaine */
+    .jours {
+      display: flex;
+      gap: 4px;
+    }
+
+    .jours button {
+      flex: 1;
+      padding: 6px 0;
+      border: 1px solid #f8c1bb;
+      border-radius: 6px;
+      background-color: white;
+      color: #c97a70;
+      font-size: 13px;
+    }
+
+    .jours button.choisi {
+      background-color: #e99b92;
+      border-color: #e99b92;
+      color: white;
     }
 
     .bouton-modifier {
@@ -371,7 +439,6 @@
       color: #888;
     }
 
-    /* La première colonne (les noms) reste fixe quand on fait défiler */
     .grille td:first-child {
       position: sticky;
       left: 0;
@@ -401,17 +468,12 @@
       margin: auto;
       border: 1.5px solid #f8c1bb;
       border-radius: 4px;
+      box-sizing: border-box;
     }
 
-    .grille .modifiable {
-      cursor: pointer;
-    }
-
-    .astuce {
-      font-size: 13px;
-      color: #888;
-      text-align: center;
-      margin-top: 10px;
+    /* Compteur commencé mais pas fini : rose clair */
+    .grille .partiel .carre {
+      background-color: #f8d3ce;
     }
 
     .grille .fait .carre {
@@ -442,6 +504,52 @@
       margin: auto;
       background-color: #e99b92;
       border-radius: 3px 3px 0 0;
+    }
+
+    /* ---------- Statistiques ---------- */
+
+    .sous-titre-stats {
+      margin: -4px 0 10px;
+      font-size: 13px;
+      color: #888;
+    }
+
+    .stat {
+      background-color: white;
+      border: 1px solid #f8c1bb;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+
+    .stat-entete {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 14px;
+    }
+
+    .stat-taux {
+      font-weight: bold;
+      color: #e99b92;
+    }
+
+    .stat-barre {
+      height: 6px;
+      background-color: #fbe3e0;
+      border-radius: 3px;
+      margin: 6px 0;
+      overflow: hidden;
+    }
+
+    .stat-barre div {
+      height: 100%;
+      background-color: #e99b92;
+    }
+
+    .stat-details {
+      font-size: 12px;
+      color: #888;
     }
 
     /* ---------- Réglages ---------- */
@@ -577,7 +685,10 @@
     <div class="grille-conteneur">
       <table class="grille" id="grille"></table>
     </div>
-    <p class="astuce">Touche une case pour cocher ou décocher un jour passé.</p>
+
+    <h3 class="titre-categorie">Statistiques</h3>
+    <p class="sous-titre-stats" id="sous-titre-stats"></p>
+    <div id="statistiques"></div>
   </section>
 
   <section class="onglet" id="reglages">
@@ -630,17 +741,19 @@
 
     // ---------- 1. La liste des habitudes ----------
 
-    // Chaque habitude a maintenant un nom ET une catégorie
+    // Une habitude a un nom et une catégorie. Elle peut aussi avoir :
+    //   jours    : les jours où elle est prévue (0 = dimanche, 1 = lundi … 6 = samedi)
+    //   objectif : un nombre à atteindre, pour un compteur (avec son unité)
     const HABITUDES_DE_DEPART = {
       jour: [
         { nom: 'Faire le lit', categorie: 'Maison' },
-        { nom: 'Sortir poubelle pleines', categorie: 'Maison' },
+        { nom: 'Sortir les poubelles de tri', categorie: 'Maison', jours: [2, 4, 6] },
         { nom: 'Ranger 10 minutes', categorie: 'Maison' },
         { nom: 'Se brosser les dents (matin)', categorie: 'Soin' },
         { nom: 'Se brosser les dents (soir)', categorie: 'Soin' },
         { nom: 'Marche 5000 pas', categorie: 'Santé' },
         { nom: 'Marche tapis 30-40 minutes', categorie: 'Santé' },
-        { nom: "Boire 2,5L d'eau", categorie: 'Santé' }
+        { nom: "Boire 2,5L d'eau", categorie: 'Santé', objectif: 10, unite: 'verres' }
       ],
       semaine: [
         { nom: 'Laver serviettes', categorie: 'Maison' },
@@ -660,13 +773,11 @@
     function chargerHabitudes() {
       const enregistrees = JSON.parse(localStorage.getItem('liste-habitudes'));
 
-      // Premier lancement : on part de la liste de départ (copiée)
       if (!enregistrees) {
         return JSON.parse(JSON.stringify(HABITUDES_DE_DEPART));
       }
 
-      // Ancienne version de l'appli : les habitudes étaient de simples textes.
-      // On les transforme en { nom, categorie } sans rien perdre.
+      // Très ancienne version : les habitudes étaient de simples textes
       PERIODES.forEach(function (periode) {
         enregistrees[periode] = (enregistrees[periode] || []).map(function (habitude) {
           if (typeof habitude === 'string') {
@@ -687,12 +798,50 @@
       localStorage.setItem('liste-habitudes', JSON.stringify(habitudes));
     }
 
+    // Mise à jour du 20 décembre, faite une seule fois :
+    // les poubelles deviennent « poubelles de tri » certains jours, et l'eau devient un compteur
+    if (!localStorage.getItem('maj-2026-12-20')) {
+      const anciennePoubelle = 'Sortir poubelle pleines';
+      const nouvellePoubelle = { nom: 'Sortir les poubelles de tri', categorie: 'Maison', jours: [2, 4, 6] };
+      const position = habitudes.jour.findIndex(function (h) { return h.nom === anciennePoubelle; });
+      const dejaLa = habitudes.jour.some(function (h) { return h.nom === nouvellePoubelle.nom; });
+
+      if (position !== -1 && dejaLa) {
+        habitudes.jour.splice(position, 1);
+      } else if (position !== -1) {
+        habitudes.jour.splice(position, 1, nouvellePoubelle);
+      } else if (!dejaLa) {
+        habitudes.jour.push(nouvellePoubelle);
+      }
+
+      // On efface les anciennes poubelles de tout l'historique
+      for (let i = 0; i < localStorage.length; i++) {
+        const cle = localStorage.key(i);
+        if (cle.startsWith('jour-')) {
+          const coches = JSON.parse(localStorage.getItem(cle));
+          if (anciennePoubelle in coches) {
+            delete coches[anciennePoubelle];
+            localStorage.setItem(cle, JSON.stringify(coches));
+          }
+        }
+      }
+
+      const eau = habitudes.jour.find(function (h) { return h.nom === "Boire 2,5L d'eau"; });
+      if (eau && !eau.objectif) {
+        eau.objectif = 10;
+        eau.unite = 'verres';
+      }
+
+      enregistrerHabitudes();
+      localStorage.setItem('maj-2026-12-20', 'faite');
+    }
+
     enregistrerHabitudes();
 
-    // Les catégories d'une période, dans l'ordre où elles apparaissent
-    function categoriesDe(periode) {
+    // Les catégories d'une liste d'habitudes, dans l'ordre où elles apparaissent
+    function categoriesDe(liste) {
       const categories = [];
-      habitudes[periode].forEach(function (habitude) {
+      liste.forEach(function (habitude) {
         if (!categories.includes(habitude.categorie)) {
           categories.push(habitude.categorie);
         }
@@ -700,11 +849,10 @@
       return categories;
     }
 
-    // Remplit la liste de suggestions avec toutes les catégories existantes
     function mettreAJourSuggestions() {
       const toutes = [];
       PERIODES.forEach(function (periode) {
-        categoriesDe(periode).forEach(function (categorie) {
+        categoriesDe(habitudes[periode]).forEach(function (categorie) {
           if (!toutes.includes(categorie)) toutes.push(categorie);
         });
       });
@@ -719,7 +867,6 @@
 
     // ---------- 2. Les dates et les coches ----------
 
-    // Transforme une date en texte : 2026-12-19
     function formaterDate(date) {
       const annee = date.getFullYear();
       const mois = String(date.getMonth() + 1).padStart(2, '0');
@@ -727,14 +874,12 @@
       return annee + '-' + mois + '-' + jour;
     }
 
-    // Le lundi de la semaine d'une date
     function lundiDe(date) {
       const lundi = new Date(date);
       lundi.setDate(date.getDate() - (date.getDay() + 6) % 7);
       return lundi;
     }
 
-    // Le nom de la sauvegarde d'une période, pour une date (aujourd'hui par défaut)
     function cleDePeriode(periode, date) {
       date = date || new Date();
       if (periode === 'jour') return 'jour-' + formaterDate(date);
@@ -742,7 +887,12 @@
       return 'semaine-' + formaterDate(lundiDe(date));
     }
 
-    // Recule d'un jour, d'une semaine ou d'un mois
+    // L'inverse : retrouver une date à partir d'une clé comme « jour-2026-12-19 »
+    function dateDepuisCle(cle) {
+      const morceaux = cle.split('-');
+      return new Date(Number(morceaux[1]), Number(morceaux[2]) - 1, Number(morceaux[3] || 1));
+    }
+
     function periodePrecedente(periode, date) {
       const precedente = new Date(date);
       if (periode === 'jour') {
@@ -756,15 +906,6 @@
       return precedente;
     }
 
-    function chargerCoches(periode, date) {
-      return JSON.parse(localStorage.getItem(cleDePeriode(periode, date))) || {};
-    }
-
-    function enregistrerCoches(periode, coches, date) {
-      localStorage.setItem(cleDePeriode(periode, date), JSON.stringify(coches));
-    }
-
-    // Avance d'un jour, d'une semaine ou d'un mois
     function periodeSuivante(periode, date) {
       const suivante = new Date(date);
       if (periode === 'jour') {
@@ -778,12 +919,10 @@
       return suivante;
     }
 
-    // Est-ce que cette date tombe dans la période en cours ?
     function estPeriodeActuelle(periode, date) {
       return cleDePeriode(periode, date) === cleDePeriode(periode, new Date());
     }
 
-    // Le titre de l'onglet : « Aujourd'hui », « Hier », « Mardi 15 décembre »…
     function titrePeriode(periode, date) {
       const precedente = periodePrecedente(periode, new Date());
       const estPrecedente = cleDePeriode(periode, date) === cleDePeriode(periode, precedente);
@@ -806,7 +945,26 @@
       return NOMS_MOIS[date.getMonth()] + ' ' + date.getFullYear();
     }
 
-    // Quand on renomme une habitude, on la renomme aussi dans tout l'historique
+    function chargerCoches(periode, date) {
+      return JSON.parse(localStorage.getItem(cleDePeriode(periode, date))) || {};
+    }
+
+    function enregistrerCoches(periode, coches, date) {
+      localStorage.setItem(cleDePeriode(periode, date), JSON.stringify(coches));
+    }
+
+    // La plus ancienne sauvegarde d'une période (le jour où tu as commencé)
+    function premiereCle(periode) {
+      let plusAncienne = null;
+      for (let i = 0; i < localStorage.length; i++) {
+        const cle = localStorage.key(i);
+        if (cle.startsWith(periode + '-') && (plusAncienne === null || cle < plusAncienne)) {
+          plusAncienne = cle;
+        }
+      }
+      return plusAncienne;
+    }
+
     function renommerDansHistorique(periode, ancienNom, nouveauNom) {
       for (let i = 0; i < localStorage.length; i++) {
         const cle = localStorage.key(i);
@@ -821,36 +979,68 @@
       }
     }
 
-    // ---------- 3. Les séries ----------
+    // ---------- 3. Prévue ? Faite ? ----------
+
+    // Une habitude est-elle prévue ce jour-là ? (seules les habitudes du jour ont des jours)
+    function estPrevue(habitude, periode, date) {
+      if (periode !== 'jour' || !habitude.jours) return true;
+      return habitude.jours.includes(date.getDay());
+    }
+
+    function habitudesPrevues(periode, date) {
+      return habitudes[periode].filter(function (habitude) {
+        return estPrevue(habitude, periode, date);
+      });
+    }
+
+    // La valeur d'un compteur (par exemple 3 verres)
+    function valeurDe(habitude, coches) {
+      const valeur = coches[habitude.nom];
+      if (valeur === true) return habitude.objectif;
+      return typeof valeur === 'number' ? valeur : 0;
+    }
+
+    // Une habitude est faite si sa case est cochée, ou si son compteur a atteint l'objectif
+    function estFaite(habitude, coches) {
+      if (habitude.objectif) {
+        return valeurDe(habitude, coches) >= habitude.objectif;
+      }
+      return coches[habitude.nom] === true;
+    }
+
+    // ---------- 4. Les séries ----------
 
     // Compte combien de périodes d'affilée le test est réussi.
-    // La période en cours ne casse pas la série : tu as jusqu'à ce soir
-    // (ou dimanche, ou la fin du mois) pour la valider.
+    // Le test répond true (réussi), false (raté) ou null (pas prévu ce jour-là : on l'ignore).
+    // La période en cours ne casse pas la série : tu as jusqu'à la fin pour la valider.
     function compterSerie(periode, test) {
+      const debut = premiereCle(periode);
       let date = new Date();
-      let serie = test(chargerCoches(periode, date)) ? 1 : 0;
+      let serie = test(chargerCoches(periode, date), date) === true ? 1 : 0;
 
-      for (let i = 0; i < 1000; i++) {
+      while (debut !== null) {
         date = periodePrecedente(periode, date);
-        if (!test(chargerCoches(periode, date))) break;
+        if (cleDePeriode(periode, date) < debut) break;
+        const resultat = test(chargerCoches(periode, date), date);
+        if (resultat === null) continue;
+        if (resultat === false) break;
         serie++;
       }
       return serie;
     }
 
-    // Série d'une habitude : combien de fois d'affilée elle a été cochée
-    function serieHabitude(periode, nom) {
-      return compterSerie(periode, function (coches) {
-        return coches[nom] === true;
+    function serieHabitude(periode, habitude) {
+      return compterSerie(periode, function (coches, date) {
+        if (!estPrevue(habitude, periode, date)) return null;
+        return estFaite(habitude, coches);
       });
     }
 
-    // Série « parfaite » : combien de fois d'affilée TOUT a été coché
     function serieParfaite(periode) {
-      return compterSerie(periode, function (coches) {
-        return habitudes[periode].length > 0 && habitudes[periode].every(function (habitude) {
-          return coches[habitude.nom] === true;
-        });
+      return compterSerie(periode, function (coches, date) {
+        const prevues = habitudesPrevues(periode, date);
+        if (prevues.length === 0) return null;
+        return prevues.every(function (habitude) { return estFaite(habitude, coches); });
       });
     }
 
@@ -860,19 +1050,24 @@
       mois: ['mois parfait', 'mois parfaits']
     };
 
-    // ---------- 4. Le résumé de progression ----------
+    // ---------- 5. Le résumé de progression ----------
 
     function mettreAJourResume(periode) {
       const section = document.getElementById(periode);
-      const total = section.querySelectorAll('input[type="checkbox"]').length;
-      const faites = section.querySelectorAll('input[type="checkbox"]:checked').length;
+      const date = dateAffichee[periode];
+      const coches = chargerCoches(periode, date);
+      const prevues = habitudesPrevues(periode, date);
+      const total = prevues.length;
+      const faites = prevues.filter(function (h) { return estFaite(h, coches); }).length;
       const pourcentage = total === 0 ? 0 : (faites / total) * 100;
 
       section.querySelector('.cercle').style.setProperty('--pct', pourcentage + '%');
       section.querySelector('.compteur').textContent = faites + '/' + total;
 
       let message;
-      if (faites === 0 && !estPeriodeActuelle(periode, dateAffichee[periode])) {
+      if (total === 0) {
+        message = 'Rien de prévu 😌';
+      } else if (faites === 0 && !estPeriodeActuelle(periode, date)) {
         message = { jour: 'Rien de coché ce jour-là.', semaine: 'Rien de coché cette semaine-là.', mois: 'Rien de coché ce mois-là.' }[periode];
       } else if (faites === 0) {
         message = "C'est parti !";
@@ -889,7 +1084,7 @@
         serie > 0 ? '🔥 ' + serie + ' ' + libelle + " d'affilée" : '';
     }
 
-    // ---------- 5. Afficher la liste d'un onglet ----------
+    // ---------- 6. Afficher la liste d'un onglet ----------
 
     function afficher(periode) {
       const section = document.getElementById(periode);
@@ -898,29 +1093,29 @@
       const date = dateAffichee[periode];
       const coches = chargerCoches(periode, date);
 
-      // Le titre et la flèche « suivant » (impossible d'aller dans le futur)
       section.querySelector('h2').textContent = titrePeriode(periode, date);
       section.querySelector('.suivant').disabled = estPeriodeActuelle(periode, date);
 
       conteneur.innerHTML = '';
 
       if (enModification) {
-        // Mode modification : une seule liste, avec nom, catégorie et bouton ✕
+        // Mode modification : toutes les habitudes, même celles pas prévues aujourd'hui
         const ul = document.createElement('ul');
         habitudes[periode].forEach(function (habitude) {
           ul.append(creerLigneModification(periode, habitude));
         });
         conteneur.append(ul);
       } else {
-        // Mode normal : un titre par catégorie, puis ses habitudes
-        categoriesDe(periode).forEach(function (categorie) {
+        // Mode normal : seulement les habitudes prévues ce jour-là, rangées par catégorie
+        const prevues = habitudesPrevues(periode, date);
+        categoriesDe(prevues).forEach(function (categorie) {
           const titre = document.createElement('h3');
           titre.className = 'titre-categorie';
           titre.textContent = categorie;
           conteneur.append(titre);
 
           const ul = document.createElement('ul');
-          habitudes[periode]
+          prevues
             .filter(function (habitude) { return habitude.categorie === categorie; })
             .forEach(function (habitude) {
               ul.append(creerLigneNormale(periode, habitude, coches));
@@ -933,39 +1128,89 @@
       mettreAJourSuggestions();
     }
 
-    // Une habitude en mode normal : case, nom, et sa série 🔥
+    // Une habitude en mode normal : une case à cocher, ou un compteur − / +
     function creerLigneNormale(periode, habitude, coches) {
       const li = document.createElement('li');
-      const label = document.createElement('label');
-      const caseACocher = document.createElement('input');
-      caseACocher.type = 'checkbox';
-      caseACocher.checked = coches[habitude.nom] === true;
-      caseACocher.addEventListener('change', function () {
-        coches[habitude.nom] = caseACocher.checked;
-        enregistrerCoches(periode, coches, dateAffichee[periode]);
-        afficher(periode); // on réaffiche pour mettre à jour le résumé et les séries
-      });
+      if (estFaite(habitude, coches)) li.classList.add('fait');
+
       const nom = document.createElement('span');
       nom.className = 'nom';
       nom.textContent = habitude.nom;
-      label.append(caseACocher, nom);
 
-      const serie = serieHabitude(periode, habitude.nom);
+      let flamme = null;
+      const serie = serieHabitude(periode, habitude);
       if (serie >= 2) {
-        const flamme = document.createElement('span');
+        flamme = document.createElement('span');
         flamme.className = 'flamme';
         flamme.textContent = '🔥 ' + serie;
-        label.append(flamme);
       }
 
-      li.append(label);
+      if (habitude.objectif) {
+        // Compteur
+        li.classList.add('ligne-compteur');
+        const valeur = valeurDe(habitude, coches);
+
+        function changerValeur(ecart) {
+          coches[habitude.nom] = Math.max(0, valeur + ecart);
+          enregistrerCoches(periode, coches, dateAffichee[periode]);
+          afficher(periode);
+        }
+
+        const moins = document.createElement('button');
+        moins.className = 'bouton-compteur';
+        moins.textContent = '−';
+        moins.addEventListener('click', function () { changerValeur(-1); });
+
+        const texte = document.createElement('span');
+        texte.className = 'valeur';
+        texte.textContent = valeur + '/' + habitude.objectif + (habitude.unite ? ' ' + habitude.unite : '');
+
+        const plus = document.createElement('button');
+        plus.className = 'bouton-compteur';
+        plus.textContent = '+';
+        plus.addEventListener('click', function () { changerValeur(1); });
+
+        const controles = document.createElement('div');
+        controles.className = 'controles';
+        controles.append(moins, texte, plus);
+
+        li.append(nom);
+        if (flamme) li.append(flamme);
+        li.append(controles);
+      } else {
+        // Case à cocher (toute la carte est cliquable)
+        const label = document.createElement('label');
+        const caseACocher = document.createElement('input');
+        caseACocher.type = 'checkbox';
+        caseACocher.checked = coches[habitude.nom] === true;
+        caseACocher.addEventListener('change', function () {
+          coches[habitude.nom] = caseACocher.checked;
+          enregistrerCoches(periode, coches, dateAffichee[periode]);
+          afficher(periode);
+        });
+
+        label.append(caseACocher, nom);
+        if (flamme) label.append(flamme);
+        li.append(label);
+      }
       return li;
     }
 
-    // Une habitude en mode modification : nom, catégorie, bouton ✕
+    // Les boutons des jours, dans l'ordre lundi → dimanche (0 = dimanche)
+    const JOURS_SEMAINE = [
+      { lettre: 'L', numero: 1 }, { lettre: 'M', numero: 2 }, { lettre: 'M', numero: 3 },
+      { lettre: 'J', numero: 4 }, { lettre: 'V', numero: 5 }, { lettre: 'S', numero: 6 },
+      { lettre: 'D', numero: 0 }
+    ];
+
+    // Une habitude en mode modification : nom, catégorie, objectif, et jours (pour le quotidien)
     function creerLigneModification(periode, habitude) {
       const li = document.createElement('li');
       li.classList.add('ligne-edition');
+
+      // Rangée 1 : le nom et le bouton ✕
+      const rangeeNom = document.createElement('div');
+      rangeeNom.className = 'rangee';
 
       const champNom = document.createElement('input');
       champNom.type = 'text';
@@ -985,6 +1230,22 @@
         enregistrerHabitudes();
       });
 
+      const boutonSupprimer = document.createElement('button');
+      boutonSupprimer.textContent = '✕';
+      boutonSupprimer.className = 'supprimer';
+      boutonSupprimer.addEventListener('click', function () {
+        const position = habitudes[periode].indexOf(habitude);
+        habitudes[periode].splice(position, 1);
+        enregistrerHabitudes();
+        afficher(periode);
+      });
+
+      rangeeNom.append(champNom, boutonSupprimer);
+
+      // Rangée 2 : la catégorie, l'objectif (vide = simple case) et l'unité
+      const rangeeDetails = document.createElement('div');
+      rangeeDetails.className = 'rangee';
+
       const champCategorie = document.createElement('input');
       champCategorie.type = 'text';
       champCategorie.value = habitude.categorie;
@@ -997,21 +1258,77 @@
         mettreAJourSuggestions();
       });
 
-      const boutonSupprimer = document.createElement('button');
-      boutonSupprimer.textContent = '✕';
-      boutonSupprimer.className = 'supprimer';
-      boutonSupprimer.addEventListener('click', function () {
-        const position = habitudes[periode].indexOf(habitude);
-        habitudes[periode].splice(position, 1);
+      const champObjectif = document.createElement('input');
+      champObjectif.type = 'number';
+      champObjectif.min = '1';
+      champObjectif.placeholder = 'Objectif';
+      champObjectif.className = 'champ-objectif';
+      champObjectif.value = habitude.objectif || '';
+
+      const champUnite = document.createElement('input');
+      champUnite.type = 'text';
+      champUnite.placeholder = 'Unité';
+      champUnite.className = 'champ-unite';
+      champUnite.value = habitude.unite || '';
+
+      champObjectif.addEventListener('change', function () {
+        const nombre = parseInt(champObjectif.value, 10);
+        if (nombre > 0) {
+          habitude.objectif = nombre;
+        } else {
+          delete habitude.objectif;
+          champObjectif.value = '';
+        }
         enregistrerHabitudes();
-        afficher(periode);
       });
 
-      li.append(champNom, champCategorie, boutonSupprimer);
+      champUnite.addEventListener('change', function () {
+        habitude.unite = champUnite.value.trim();
+        enregistrerHabitudes();
+      });
+
+      rangeeDetails.append(champCategorie, champObjectif, champUnite);
+      li.append(rangeeNom, rangeeDetails);
+
+      // Rangée 3 (quotidien seulement) : les jours où l'habitude est prévue
+      if (periode === 'jour') {
+        const rangeeJours = document.createElement('div');
+        rangeeJours.className = 'jours';
+
+        JOURS_SEMAINE.forEach(function (jour) {
+          const bouton = document.createElement('button');
+          bouton.textContent = jour.lettre;
+          const actifs = habitude.jours || [0, 1, 2, 3, 4, 5, 6];
+          if (actifs.includes(jour.numero)) bouton.classList.add('choisi');
+
+          bouton.addEventListener('click', function () {
+            let jours = (habitude.jours || [0, 1, 2, 3, 4, 5, 6]).slice();
+            if (jours.includes(jour.numero)) {
+              jours = jours.filter(function (n) { return n !== jour.numero; });
+            } else {
+              jours.push(jour.numero);
+            }
+            if (jours.length === 0) return; // il faut au moins un jour
+
+            if (jours.length === 7) {
+              delete habitude.jours; // tous les jours
+            } else {
+              habitude.jours = jours.sort();
+            }
+            enregistrerHabitudes();
+            bouton.classList.toggle('choisi');
+          });
+
+          rangeeJours.append(bouton);
+        });
+
+        li.append(rangeeJours);
+      }
+
       return li;
     }
 
-    // ---------- 6. Les boutons de chaque onglet ----------
+    // ---------- 7. Les boutons de chaque onglet ----------
 
     PERIODES.forEach(function (periode) {
       const section = document.getElementById(periode);
@@ -1020,7 +1337,6 @@
       const champNom = formulaire.querySelector('.nouveau-nom');
       const champCategorie = formulaire.querySelector('.nouvelle-categorie');
 
-      // Flèches ‹ et › pour changer de jour (ou de semaine, ou de mois)
       section.querySelector('.precedent').addEventListener('click', function () {
         dateAffichee[periode] = periodePrecedente(periode, dateAffichee[periode]);
         afficher(periode);
@@ -1042,7 +1358,7 @@
       });
 
       formulaire.addEventListener('submit', function (evenement) {
-        evenement.preventDefault(); // empêche la page de se recharger
+        evenement.preventDefault();
         const nom = champNom.value.trim();
         const categorie = champCategorie.value.trim() || 'Autre';
         const dejaPris = habitudes[periode].some(function (h) { return h.nom === nom; });
@@ -1058,13 +1374,11 @@
       afficher(periode);
     });
 
-    // ---------- 7. L'historique ----------
-
+    // ---------- 8. L'historique (lecture seule) ----------
 
     let vueHistorique = 'jour';
     let dateHistorique = new Date();
 
-    // Les colonnes de la grille : les jours du mois, les semaines ou les mois de l'année
     function colonnesHistorique() {
       const colonnes = [];
       const annee = dateHistorique.getFullYear();
@@ -1077,7 +1391,6 @@
           colonnes.push({ titre: jour, sousTitre: 'DLMMJVS'[date.getDay()], date: date });
         }
       } else if (vueHistorique === 'semaine') {
-        // La semaine 1 est celle qui contient le 4 janvier
         const lundi = lundiDe(new Date(annee, 0, 4));
         let numero = 1;
         while (new Date(lundi.getFullYear(), lundi.getMonth(), lundi.getDate() + 3).getFullYear() === annee) {
@@ -1091,7 +1404,6 @@
         }
       }
 
-      // Pour chaque colonne : ses coches, et si elle est en cours ou dans le futur
       const cleActuelle = cleDePeriode(vueHistorique, new Date());
       colonnes.forEach(function (colonne) {
         colonne.cle = cleDePeriode(vueHistorique, colonne.date);
@@ -1102,17 +1414,11 @@
       return colonnes;
     }
 
-    function afficherHistorique(garderDefilement) {
-      // On retient où la grille était défilée
-      const conteneur = document.querySelector('.grille-conteneur');
-      const defilement = conteneur.scrollLeft;
-
-      // Le bouton de la vue choisie
+    function afficherHistorique() {
       document.querySelectorAll('.choix-vue button').forEach(function (bouton) {
         bouton.classList.toggle('choisi', bouton.dataset.vue === vueHistorique);
       });
 
-      // Le titre : « Décembre 2026 » ou « 2026 »
       document.getElementById('titre-historique').textContent = vueHistorique === 'jour'
         ? NOMS_MOIS[dateHistorique.getMonth()] + ' ' + dateHistorique.getFullYear()
         : dateHistorique.getFullYear();
@@ -1122,17 +1428,18 @@
       const grille = document.getElementById('grille');
       grille.innerHTML = '';
 
-      // Ligne 1 : les barres de progression, comme dans ton Sheet
+      // Ligne 1 : les barres de progression
       const ligneBarres = grille.insertRow();
       ligneBarres.className = 'ligne-barres';
       ligneBarres.insertCell();
       colonnes.forEach(function (colonne) {
         const cellule = ligneBarres.insertCell();
-        if (colonne.estFuture || liste.length === 0) return;
-        const faites = liste.filter(function (h) { return colonne.coches[h.nom]; }).length;
+        const prevues = liste.filter(function (h) { return estPrevue(h, vueHistorique, colonne.date); });
+        if (colonne.estFuture || prevues.length === 0) return;
+        const faites = prevues.filter(function (h) { return estFaite(h, colonne.coches); }).length;
         const barre = document.createElement('div');
         barre.className = 'barre';
-        barre.style.height = Math.round((faites / liste.length) * 40) + 'px';
+        barre.style.height = Math.round((faites / prevues.length) * 40) + 'px';
         cellule.append(barre);
       });
 
@@ -1149,8 +1456,8 @@
         if (colonne.estActuelle) cellule.classList.add('actuelle');
       });
 
-      // Ensuite : une ligne par catégorie, puis une ligne par habitude
-      categoriesDe(vueHistorique).forEach(function (categorie) {
+      // Une ligne par catégorie, puis une ligne par habitude
+      categoriesDe(liste).forEach(function (categorie) {
         const ligneCategorie = grille.insertRow();
         ligneCategorie.className = 'ligne-categorie';
         ligneCategorie.insertCell().textContent = categorie;
@@ -1163,37 +1470,119 @@
             ligne.insertCell().textContent = habitude.nom;
             colonnes.forEach(function (colonne) {
               const cellule = ligne.insertCell();
+              if (colonne.estActuelle) cellule.classList.add('actuelle');
+
+              // Pas prévue ce jour-là : case vide
+              if (!estPrevue(habitude, vueHistorique, colonne.date)) return;
+
               const carre = document.createElement('div');
               carre.className = 'carre';
               cellule.append(carre);
-              if (colonne.coches[habitude.nom]) cellule.classList.add('fait');
-              if (colonne.estFuture) cellule.classList.add('future');
-              if (colonne.estActuelle) cellule.classList.add('actuelle');
-
-              // Toucher une case passée (ou d'aujourd'hui) la coche ou la décoche
-              if (!colonne.estFuture) {
-                cellule.classList.add('modifiable');
-                cellule.addEventListener('click', function () {
-                  colonne.coches[habitude.nom] = !colonne.coches[habitude.nom];
-                  localStorage.setItem(colonne.cle, JSON.stringify(colonne.coches));
-                  afficherHistorique(true);  // on réaffiche sans bouger le défilement
-                  afficher(vueHistorique);   // on met à jour l'onglet, ses séries et son résumé
-                });
+              if (estFaite(habitude, colonne.coches)) {
+                cellule.classList.add('fait');
+              } else if (habitude.objectif && valeurDe(habitude, colonne.coches) > 0) {
+                cellule.classList.add('partiel');
               }
+              if (colonne.estFuture) cellule.classList.add('future');
             });
           });
       });
 
-      // On fait défiler la grille jusqu'à aujourd'hui (sauf si on vient de toucher une case)
-      if (garderDefilement) {
-        conteneur.scrollLeft = defilement;
-      } else {
-        const actuelle = grille.querySelector('.ligne-titres .actuelle');
-        conteneur.scrollLeft = actuelle ? actuelle.offsetLeft - conteneur.clientWidth / 2 : 0;
-      }
+      const conteneur = document.querySelector('.grille-conteneur');
+      const actuelle = grille.querySelector('.ligne-titres .actuelle');
+      conteneur.scrollLeft = actuelle ? actuelle.offsetLeft - conteneur.clientWidth / 2 : 0;
+
+      afficherStatistiques();
     }
 
-    // Boutons Quotidien / Semaine / Mois
+    // ---------- 9. Les statistiques ----------
+
+    const TAILLE_STATS = { jour: 30, semaine: 12, mois: 12 };
+    const LIBELLE_STATS = {
+      jour: 'Sur les 30 derniers jours (sans compter aujourd\'hui)',
+      semaine: 'Sur les 12 dernières semaines (sans compter celle-ci)',
+      mois: 'Sur les 12 derniers mois (sans compter celui-ci)'
+    };
+
+    function statistiquesHabitude(periode, habitude) {
+      const premiere = premiereCle(periode);
+      if (premiere === null) return null;
+
+      // Taux de réussite : sur les périodes terminées, depuis ton premier jour
+      let prevues = 0;
+      let faites = 0;
+      let date = periodePrecedente(periode, new Date());
+      for (let i = 0; i < TAILLE_STATS[periode]; i++) {
+        if (cleDePeriode(periode, date) < premiere) break;
+        if (estPrevue(habitude, periode, date)) {
+          prevues++;
+          if (estFaite(habitude, chargerCoches(periode, date))) faites++;
+        }
+        date = periodePrecedente(periode, date);
+      }
+
+      // Meilleure série : on parcourt tout l'historique, du plus ancien à aujourd'hui
+      let meilleure = 0;
+      let enCours = 0;
+      const cleAujourdhui = cleDePeriode(periode, new Date());
+      date = dateDepuisCle(premiere);
+      while (cleDePeriode(periode, date) <= cleAujourdhui) {
+        if (estPrevue(habitude, periode, date)) {
+          if (estFaite(habitude, chargerCoches(periode, date))) {
+            enCours++;
+            meilleure = Math.max(meilleure, enCours);
+          } else if (cleDePeriode(periode, date) !== cleAujourdhui) {
+            enCours = 0;
+          }
+        }
+        date = periodeSuivante(periode, date);
+      }
+
+      return {
+        taux: prevues === 0 ? null : Math.round((faites / prevues) * 100),
+        meilleure: meilleure,
+        actuelle: serieHabitude(periode, habitude)
+      };
+    }
+
+    function afficherStatistiques() {
+      document.getElementById('sous-titre-stats').textContent = LIBELLE_STATS[vueHistorique];
+      const conteneur = document.getElementById('statistiques');
+      conteneur.innerHTML = '';
+
+      habitudes[vueHistorique].forEach(function (habitude) {
+        const stats = statistiquesHabitude(vueHistorique, habitude);
+        const carte = document.createElement('div');
+        carte.className = 'stat';
+
+        const entete = document.createElement('div');
+        entete.className = 'stat-entete';
+        const nom = document.createElement('span');
+        nom.textContent = habitude.nom;
+        const taux = document.createElement('span');
+        taux.className = 'stat-taux';
+        taux.textContent = stats && stats.taux !== null ? stats.taux + ' %' : '—';
+        entete.append(nom, taux);
+
+        const barre = document.createElement('div');
+        barre.className = 'stat-barre';
+        const remplissage = document.createElement('div');
+        remplissage.style.width = (stats && stats.taux ? stats.taux : 0) + '%';
+        barre.append(remplissage);
+
+        const details = document.createElement('div');
+        details.className = 'stat-details';
+        if (!stats || stats.taux === null) {
+          details.textContent = 'Pas encore assez de données.';
+        } else {
+          details.textContent = '🔥 Série actuelle : ' + stats.actuelle + ' · Meilleure série : ' + stats.meilleure;
+        }
+
+        carte.append(entete, barre, details);
+        conteneur.append(carte);
+      });
+    }
+
     document.querySelectorAll('.choix-vue button').forEach(function (bouton) {
       bouton.addEventListener('click', function () {
         vueHistorique = bouton.dataset.vue;
@@ -1202,7 +1591,6 @@
       });
     });
 
-    // Flèches ‹ et ›
     function changerPeriodeHistorique(sens) {
       if (vueHistorique === 'jour') {
         dateHistorique.setDate(1);
@@ -1220,13 +1608,14 @@
       changerPeriodeHistorique(1);
     });
 
-    // ---------- 8. La sauvegarde ----------
+    // ---------- 10. La sauvegarde ----------
 
     function estUneDonneeDeLAppli(cle) {
       return cle === 'liste-habitudes' ||
         cle.startsWith('jour-') ||
         cle.startsWith('semaine-') ||
-        cle.startsWith('mois-');
+        cle.startsWith('mois-') ||
+        cle.startsWith('maj-');
     }
 
     function rassemblerDonnees() {
@@ -1257,7 +1646,6 @@
       const nomFichier = 'habits-tracker-' + formaterDate(new Date()) + '.json';
       const fichier = new File([contenu], nomFichier, { type: 'application/json' });
 
-      // Menu « Partager » (Google Drive, e-mail…) si possible, sinon téléchargement
       if (navigator.canShare && navigator.canShare({ files: [fichier] })) {
         try {
           await navigator.share({ files: [fichier], title: 'Sauvegarde Habits Tracker' });
@@ -1328,7 +1716,7 @@
 
     afficherInfoSauvegarde();
 
-    // ---------- 9. Les onglets ----------
+    // ---------- 11. Les onglets ----------
 
     document.querySelectorAll('.barre-onglets button').forEach(function (bouton) {
       bouton.addEventListener('click', function () {
