@@ -201,6 +201,70 @@
       padding: 10px 16px;
       font-size: 15px;
     }
+
+    /* ---------- Réglages et sauvegarde ---------- */
+
+    .carte {
+      background-color: white;
+      border: 1px solid #f8c1bb;
+      border-radius: 16px;
+      padding: 16px;
+    }
+
+    .carte p {
+      margin-top: 0;
+      line-height: 1.4;
+    }
+
+    .bouton-plein,
+    .bouton-contour {
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+      text-align: center;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 16px;
+      margin-bottom: 10px;
+    }
+
+    .bouton-plein {
+      background-color: #e99b92;
+      color: white;
+      border: none;
+    }
+
+    .bouton-contour {
+      background: none;
+      color: #e99b92;
+      border: 1px solid #e99b92;
+    }
+
+    #info-sauvegarde {
+      font-size: 14px;
+      color: #888;
+      margin: 4px 0 0;
+    }
+
+    /* La petite pastille rouge sur l'icône Réglages */
+    .barre-onglets button {
+      position: relative;
+    }
+
+    .pastille {
+      display: none;
+      position: absolute;
+      top: 8px;
+      left: 55%;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background-color: #e5484d;
+    }
+
+    .pastille.visible {
+      display: block;
+    }
   </style>
 </head>
 <body>
@@ -249,6 +313,19 @@
     <button class="bouton-modifier">✏️ Modifier la liste</button>
   </section>
 
+  <section class="onglet" id="reglages">
+    <h2>Réglages</h2>
+    <div class="carte">
+      <p>Tes habitudes et tes coches sont enregistrées uniquement sur ce téléphone. Sauvegarde-les régulièrement, par exemple sur Google Drive, pour ne rien perdre.</p>
+      <button class="bouton-plein" id="bouton-sauvegarder">💾 Sauvegarder mes données</button>
+      <label class="bouton-contour">
+        📂 Restaurer une sauvegarde
+        <input type="file" id="fichier-import" accept=".json,.txt,application/json,text/plain" hidden>
+      </label>
+      <p id="info-sauvegarde"></p>
+    </div>
+  </section>
+
   <!-- La barre d'onglets en bas de l'écran -->
   <nav class="barre-onglets">
     <button class="actif" data-cible="jour">
@@ -259,6 +336,10 @@
     </button>
     <button data-cible="mois">
       <span class="icone">🗓️</span>Mois
+    </button>
+    <button data-cible="reglages">
+      <span class="icone">⚙️</span>Réglages
+      <span class="pastille"></span>
     </button>
   </nav>
 
@@ -437,8 +518,8 @@
 
     // ---------- 5. Les boutons de chaque onglet ----------
 
-    document.querySelectorAll('.onglet').forEach(function (section) {
-      const periode = section.id;
+    ['jour', 'semaine', 'mois'].forEach(function (periode) {
+      const section = document.getElementById(periode);
       const boutonModifier = section.querySelector('.bouton-modifier');
       const formulaire = section.querySelector('.ajout');
       const champAjout = formulaire.querySelector('input');
@@ -470,7 +551,128 @@
       afficher(periode);
     });
 
-    // ---------- 6. Les onglets ----------
+    // ---------- 6. La sauvegarde ----------
+
+    // Est-ce que cette clé du localStorage appartient à l'appli ?
+    function estUneDonneeDeLAppli(cle) {
+      return cle === 'liste-habitudes' ||
+        cle.startsWith('jour-') ||
+        cle.startsWith('semaine-') ||
+        cle.startsWith('mois-');
+    }
+
+    // Rassemble toutes les données de l'appli dans un seul objet
+    function rassemblerDonnees() {
+      const donnees = {};
+      for (let i = 0; i < localStorage.length; i++) {
+        const cle = localStorage.key(i);
+        if (estUneDonneeDeLAppli(cle)) {
+          donnees[cle] = localStorage.getItem(cle);
+        }
+      }
+      return donnees;
+    }
+
+    // Télécharge un fichier sur le téléphone
+    function telecharger(fichier) {
+      const lien = document.createElement('a');
+      lien.href = URL.createObjectURL(fichier);
+      lien.download = fichier.name;
+      lien.click();
+    }
+
+    // Bouton « Sauvegarder mes données »
+    document.getElementById('bouton-sauvegarder').addEventListener('click', async function () {
+      const contenu = JSON.stringify({
+        application: 'habits-tracker',
+        date: new Date().toISOString(),
+        donnees: rassemblerDonnees()
+      }, null, 2);
+
+      const nomFichier = 'habits-tracker-' + formaterDate(new Date()) + '.json';
+      const fichier = new File([contenu], nomFichier, { type: 'application/json' });
+
+      // Si le téléphone sait partager des fichiers, on ouvre le menu « Partager »
+      // (pour choisir Google Drive, un e-mail…). Sinon, on télécharge le fichier.
+      if (navigator.canShare && navigator.canShare({ files: [fichier] })) {
+        try {
+          await navigator.share({ files: [fichier], title: 'Sauvegarde Habits Tracker' });
+        } catch (erreur) {
+          if (erreur.name === 'AbortError') return; // tu as fermé le menu : rien n'est sauvegardé
+          telecharger(fichier);
+        }
+      } else {
+        telecharger(fichier);
+      }
+
+      localStorage.setItem('derniere-sauvegarde', new Date().toISOString());
+      afficherInfoSauvegarde();
+    });
+
+    // Bouton « Restaurer une sauvegarde »
+    document.getElementById('fichier-import').addEventListener('change', async function () {
+      const fichier = this.files[0];
+      this.value = '';
+      if (!fichier) return;
+
+      let sauvegarde;
+      try {
+        sauvegarde = JSON.parse(await fichier.text());
+        if (sauvegarde.application !== 'habits-tracker') throw new Error();
+      } catch (erreur) {
+        alert("Ce fichier n'est pas une sauvegarde de Habits Tracker.");
+        return;
+      }
+
+      const dateSauvegarde = new Date(sauvegarde.date).toLocaleDateString('fr-FR');
+      if (!confirm('Remplacer tes données actuelles par la sauvegarde du ' + dateSauvegarde + ' ?')) {
+        return;
+      }
+
+      // On efface les données actuelles de l'appli, puis on remet celles de la sauvegarde
+      Object.keys(rassemblerDonnees()).forEach(function (cle) {
+        localStorage.removeItem(cle);
+      });
+      Object.keys(sauvegarde.donnees).forEach(function (cle) {
+        localStorage.setItem(cle, sauvegarde.donnees[cle]);
+      });
+
+      location.reload(); // on relance l'appli avec les données restaurées
+    });
+
+    // Affiche la date de la dernière sauvegarde, et la pastille s'il est temps d'en refaire une
+    function afficherInfoSauvegarde() {
+      const info = document.getElementById('info-sauvegarde');
+      const pastille = document.querySelector('.pastille');
+      const derniere = localStorage.getItem('derniere-sauvegarde');
+
+      if (!derniere) {
+        info.textContent = 'Aucune sauvegarde pour le moment.';
+        pastille.classList.add('visible');
+        return;
+      }
+
+      const jours = Math.floor((Date.now() - new Date(derniere)) / (1000 * 60 * 60 * 24));
+
+      if (jours === 0) {
+        info.textContent = "Dernière sauvegarde : aujourd'hui.";
+      } else if (jours === 1) {
+        info.textContent = 'Dernière sauvegarde : hier.';
+      } else {
+        info.textContent = 'Dernière sauvegarde : il y a ' + jours + ' jours.';
+      }
+
+      // Pastille rouge si la dernière sauvegarde date d'une semaine ou plus
+      if (jours >= 7) {
+        pastille.classList.add('visible');
+      } else {
+        pastille.classList.remove('visible');
+      }
+    }
+
+    afficherInfoSauvegarde();
+
+    // ---------- 7. Les onglets ----------
 
     document.querySelectorAll('.barre-onglets button').forEach(function (bouton) {
       bouton.addEventListener('click', function () {
