@@ -47,39 +47,114 @@
       text-decoration: line-through;
       opacity: 0.5;
     }
+
+    /* ---------- Onglets ---------- */
+
+    /* Laisse de la place en bas pour la barre d'onglets */
+    body {
+      padding-bottom: 90px;
+    }
+
+    /* Par défaut, toutes les sections sont cachées… */
+    .onglet {
+      display: none;
+    }
+
+    /* …sauf celle qui a la classe "actif" */
+    .onglet.actif {
+      display: block;
+    }
+
+    /* La barre fixée en bas de l'écran */
+    .barre-onglets {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      background-color: white;
+      border-top: 1px solid #f8c1bb;
+      padding-bottom: 8px;
+    }
+
+    /* Chaque bouton prend la même largeur */
+    .barre-onglets button {
+      flex: 1;
+      background: none;
+      border: none;
+      padding: 10px 0;
+      font-size: 13px;
+      color: #999;
+    }
+
+    /* L'icône, au-dessus du texte */
+    .barre-onglets .icone {
+      display: block;
+      font-size: 24px;
+      filter: grayscale(1);
+    }
+
+    /* L'onglet sélectionné est en rose et en couleur */
+    .barre-onglets button.actif {
+      color: #e99b92;
+      font-weight: bold;
+    }
+
+    .barre-onglets button.actif .icone {
+      filter: none;
+    }
   </style>
 </head>
 <body>
   <h1>Habits Tracker</h1>
 
-  <h2>Aujourd'hui</h2>
-  <ul data-periode="jour">
-    <li><label><input type="checkbox"> Faire le lit</label></li>
-    <li><label><input type="checkbox"> Se brosser les dents (matin)</label></li>
-    <li><label><input type="checkbox"> Sortir poubelle pleines</label></li>
-    <li><label><input type="checkbox"> Ranger 10 minutes</label></li>
-    <li><label><input type="checkbox"> Marche 5000 pas</label></li>
-    <li><label><input type="checkbox"> Marche tapis 30-40 minutes</label></li>
-    <li><label><input type="checkbox"> Boire 2,5L d'eau</label></li>
-    <li><label><input type="checkbox"> Se brosser les dents (soir)</label></li>
-  </ul>
+  <section class="onglet actif" id="jour">
+    <h2>Aujourd'hui</h2>
+    <ul data-periode="jour">
+      <li><label><input type="checkbox"> Faire le lit</label></li>
+      <li><label><input type="checkbox"> Se brosser les dents (matin)</label></li>
+      <li><label><input type="checkbox"> Sortir poubelle pleines</label></li>
+      <li><label><input type="checkbox"> Ranger 10 minutes</label></li>
+      <li><label><input type="checkbox"> Marche 5000 pas</label></li>
+      <li><label><input type="checkbox"> Marche tapis 30-40 minutes</label></li>
+      <li><label><input type="checkbox"> Boire 2,5L d'eau</label></li>
+      <li><label><input type="checkbox"> Se brosser les dents (soir)</label></li>
+    </ul>
+  </section>
 
-  <h2>Cette semaine</h2>
-  <ul data-periode="semaine">
-    <li><label><input type="checkbox"> Laver serviettes</label></li>
-    <li><label><input type="checkbox"> Changer draps</label></li>
-    <li><label><input type="checkbox"> Ménage Salle de Bain</label></li>
-    <li><label><input type="checkbox"> Ménage sol</label></li>
-    <li><label><input type="checkbox"> Soin Cheveux Longs</label></li>
-  </ul>
+  <section class="onglet" id="semaine">
+    <h2>Cette semaine</h2>
+    <ul data-periode="semaine">
+      <li><label><input type="checkbox"> Laver serviettes</label></li>
+      <li><label><input type="checkbox"> Changer draps</label></li>
+      <li><label><input type="checkbox"> Ménage Salle de Bain</label></li>
+      <li><label><input type="checkbox"> Ménage sol</label></li>
+      <li><label><input type="checkbox"> Soin Cheveux Longs</label></li>
+    </ul>
+  </section>
 
-  <h2>Ce mois</h2>
-  <ul data-periode="mois">
-    <li><label><input type="checkbox"> Nettoyer Frigo</label></li>
-    <li><label><input type="checkbox"> Nettoyer poussières</label></li>
-    <li><label><input type="checkbox"> Nettoyer Machine à Laver</label></li>
-    <li><label><input type="checkbox"> Nettoyer placards</label></li>
-  </ul>
+  <section class="onglet" id="mois">
+    <h2>Ce mois</h2>
+    <ul data-periode="mois">
+      <li><label><input type="checkbox"> Nettoyer Frigo</label></li>
+      <li><label><input type="checkbox"> Nettoyer poussières</label></li>
+      <li><label><input type="checkbox"> Nettoyer Machine à Laver</label></li>
+      <li><label><input type="checkbox"> Nettoyer placards</label></li>
+    </ul>
+  </section>
+
+  <!-- La barre d'onglets en bas de l'écran -->
+  <nav class="barre-onglets">
+    <button class="actif" data-cible="jour">
+      <span class="icone">☀️</span>Quotidien
+    </button>
+    <button data-cible="semaine">
+      <span class="icone">📅</span>Semaine
+    </button>
+    <button data-cible="mois">
+      <span class="icone">🗓️</span>Mois
+    </button>
+  </nav>
 
   <script>
     // Active le service worker (installation et fonctionnement hors ligne)
@@ -128,6 +203,22 @@
           sauvegarde[nom] = caseACocher.checked;
           localStorage.setItem(cle, JSON.stringify(sauvegarde));
         });
+      });
+    });
+
+    // ---------- Onglets ----------
+    const boutons = document.querySelectorAll('.barre-onglets button');
+
+    boutons.forEach(function (bouton) {
+      bouton.addEventListener('click', function () {
+        // 1. On retire "actif" de tous les boutons et de toutes les sections
+        document.querySelectorAll('.actif').forEach(function (element) {
+          element.classList.remove('actif');
+        });
+
+        // 2. On ajoute "actif" au bouton touché et à sa section
+        bouton.classList.add('actif');
+        document.getElementById(bouton.dataset.cible).classList.add('actif');
       });
     });
   </script>
