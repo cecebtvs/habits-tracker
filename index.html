@@ -54,6 +54,34 @@
       opacity: 0.5;
     }
 
+    /* ---------- Titre avec flèches ---------- */
+
+    .titre-periode {
+      display: flex;
+      align-items: center;
+      background-color: #e99b92;
+      margin: 20px 0;
+    }
+
+    .titre-periode h2 {
+      flex: 1;
+      margin: 0;
+      background: none;
+    }
+
+    .fleche {
+      background: none;
+      border: none;
+      font-size: 28px;
+      color: white;
+      padding: 0 16px;
+    }
+
+    /* Flèche « suivant » grisée quand on est déjà sur aujourd'hui */
+    .fleche:disabled {
+      opacity: 0.3;
+    }
+
     /* ---------- Catégories ---------- */
 
     .titre-categorie {
@@ -355,6 +383,17 @@
       border-radius: 4px;
     }
 
+    .grille .modifiable {
+      cursor: pointer;
+    }
+
+    .astuce {
+      font-size: 13px;
+      color: #888;
+      text-align: center;
+      margin-top: 10px;
+    }
+
     .grille .fait .carre {
       background-color: #e99b92;
       border-color: #e99b92;
@@ -435,7 +474,11 @@
 
   <!-- Les trois onglets d'habitudes ont le même modèle -->
   <section class="onglet actif" id="jour">
-    <h2>Aujourd'hui</h2>
+    <div class="titre-periode">
+      <button class="fleche precedent">‹</button>
+      <h2>Aujourd'hui</h2>
+      <button class="fleche suivant">›</button>
+    </div>
     <div class="resume">
       <div class="cercle"><span class="compteur">0/0</span></div>
       <div>
@@ -453,7 +496,11 @@
   </section>
 
   <section class="onglet" id="semaine">
-    <h2>Cette semaine</h2>
+    <div class="titre-periode">
+      <button class="fleche precedent">‹</button>
+      <h2>Cette semaine</h2>
+      <button class="fleche suivant">›</button>
+    </div>
     <div class="resume">
       <div class="cercle"><span class="compteur">0/0</span></div>
       <div>
@@ -471,7 +518,11 @@
   </section>
 
   <section class="onglet" id="mois">
-    <h2>Ce mois</h2>
+    <div class="titre-periode">
+      <button class="fleche precedent">‹</button>
+      <h2>Ce mois</h2>
+      <button class="fleche suivant">›</button>
+    </div>
     <div class="resume">
       <div class="cercle"><span class="compteur">0/0</span></div>
       <div>
@@ -506,6 +557,7 @@
     <div class="grille-conteneur">
       <table class="grille" id="grille"></table>
     </div>
+    <p class="astuce">Touche une case pour cocher ou décocher un jour passé.</p>
   </section>
 
   <section class="onglet" id="reglages">
@@ -548,6 +600,13 @@
     }
 
     const PERIODES = ['jour', 'semaine', 'mois'];
+
+    const NOMS_MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet',
+      'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+
+    // Le jour (ou la semaine, ou le mois) affiché dans chaque onglet.
+    // Au démarrage, c'est toujours aujourd'hui.
+    const dateAffichee = { jour: new Date(), semaine: new Date(), mois: new Date() };
 
     // ---------- 1. La liste des habitudes ----------
 
@@ -681,8 +740,50 @@
       return JSON.parse(localStorage.getItem(cleDePeriode(periode, date))) || {};
     }
 
-    function enregistrerCoches(periode, coches) {
-      localStorage.setItem(cleDePeriode(periode), JSON.stringify(coches));
+    function enregistrerCoches(periode, coches, date) {
+      localStorage.setItem(cleDePeriode(periode, date), JSON.stringify(coches));
+    }
+
+    // Avance d'un jour, d'une semaine ou d'un mois
+    function periodeSuivante(periode, date) {
+      const suivante = new Date(date);
+      if (periode === 'jour') {
+        suivante.setDate(suivante.getDate() + 1);
+      } else if (periode === 'semaine') {
+        suivante.setDate(suivante.getDate() + 7);
+      } else {
+        suivante.setDate(1);
+        suivante.setMonth(suivante.getMonth() + 1);
+      }
+      return suivante;
+    }
+
+    // Est-ce que cette date tombe dans la période en cours ?
+    function estPeriodeActuelle(periode, date) {
+      return cleDePeriode(periode, date) === cleDePeriode(periode, new Date());
+    }
+
+    // Le titre de l'onglet : « Aujourd'hui », « Hier », « Mardi 15 décembre »…
+    function titrePeriode(periode, date) {
+      const precedente = periodePrecedente(periode, new Date());
+      const estPrecedente = cleDePeriode(periode, date) === cleDePeriode(periode, precedente);
+
+      if (periode === 'jour') {
+        if (estPeriodeActuelle(periode, date)) return "Aujourd'hui";
+        if (estPrecedente) return 'Hier';
+        const texte = date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+        return texte.charAt(0).toUpperCase() + texte.slice(1);
+      }
+
+      if (periode === 'semaine') {
+        if (estPeriodeActuelle(periode, date)) return 'Cette semaine';
+        if (estPrecedente) return 'Semaine dernière';
+        return 'Semaine du ' + lundiDe(date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+      }
+
+      if (estPeriodeActuelle(periode, date)) return 'Ce mois';
+      if (estPrecedente) return 'Mois dernier';
+      return NOMS_MOIS[date.getMonth()] + ' ' + date.getFullYear();
     }
 
     // Quand on renomme une habitude, on la renomme aussi dans tout l'historique
@@ -751,7 +852,9 @@
       section.querySelector('.compteur').textContent = faites + '/' + total;
 
       let message;
-      if (faites === 0) {
+      if (faites === 0 && !estPeriodeActuelle(periode, dateAffichee[periode])) {
+        message = { jour: 'Rien de coché ce jour-là.', semaine: 'Rien de coché cette semaine-là.', mois: 'Rien de coché ce mois-là.' }[periode];
+      } else if (faites === 0) {
         message = "C'est parti !";
       } else if (faites < total) {
         message = 'Continue comme ça 💪';
@@ -772,7 +875,12 @@
       const section = document.getElementById(periode);
       const conteneur = section.querySelector('.liste');
       const enModification = section.classList.contains('edition');
-      const coches = chargerCoches(periode);
+      const date = dateAffichee[periode];
+      const coches = chargerCoches(periode, date);
+
+      // Le titre et la flèche « suivant » (impossible d'aller dans le futur)
+      section.querySelector('h2').textContent = titrePeriode(periode, date);
+      section.querySelector('.suivant').disabled = estPeriodeActuelle(periode, date);
 
       conteneur.innerHTML = '';
 
@@ -814,7 +922,7 @@
       caseACocher.checked = coches[habitude.nom] === true;
       caseACocher.addEventListener('change', function () {
         coches[habitude.nom] = caseACocher.checked;
-        enregistrerCoches(periode, coches);
+        enregistrerCoches(periode, coches, dateAffichee[periode]);
         afficher(periode); // on réaffiche pour mettre à jour le résumé et les séries
       });
       label.append(caseACocher, ' ' + habitude.nom);
@@ -888,6 +996,17 @@
       const champNom = formulaire.querySelector('.nouveau-nom');
       const champCategorie = formulaire.querySelector('.nouvelle-categorie');
 
+      // Flèches ‹ et › pour changer de jour (ou de semaine, ou de mois)
+      section.querySelector('.precedent').addEventListener('click', function () {
+        dateAffichee[periode] = periodePrecedente(periode, dateAffichee[periode]);
+        afficher(periode);
+      });
+      section.querySelector('.suivant').addEventListener('click', function () {
+        if (estPeriodeActuelle(periode, dateAffichee[periode])) return;
+        dateAffichee[periode] = periodeSuivante(periode, dateAffichee[periode]);
+        afficher(periode);
+      });
+
       boutonModifier.addEventListener('click', function () {
         section.classList.toggle('edition');
         if (section.classList.contains('edition')) {
@@ -917,8 +1036,6 @@
 
     // ---------- 7. L'historique ----------
 
-    const NOMS_MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet',
-      'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
 
     let vueHistorique = 'jour';
     let dateHistorique = new Date();
@@ -961,7 +1078,11 @@
       return colonnes;
     }
 
-    function afficherHistorique() {
+    function afficherHistorique(garderDefilement) {
+      // On retient où la grille était défilée
+      const conteneur = document.querySelector('.grille-conteneur');
+      const defilement = conteneur.scrollLeft;
+
       // Le bouton de la vue choisie
       document.querySelectorAll('.choix-vue button').forEach(function (bouton) {
         bouton.classList.toggle('choisi', bouton.dataset.vue === vueHistorique);
@@ -1024,14 +1145,28 @@
               if (colonne.coches[habitude.nom]) cellule.classList.add('fait');
               if (colonne.estFuture) cellule.classList.add('future');
               if (colonne.estActuelle) cellule.classList.add('actuelle');
+
+              // Toucher une case passée (ou d'aujourd'hui) la coche ou la décoche
+              if (!colonne.estFuture) {
+                cellule.classList.add('modifiable');
+                cellule.addEventListener('click', function () {
+                  colonne.coches[habitude.nom] = !colonne.coches[habitude.nom];
+                  localStorage.setItem(colonne.cle, JSON.stringify(colonne.coches));
+                  afficherHistorique(true);  // on réaffiche sans bouger le défilement
+                  afficher(vueHistorique);   // on met à jour l'onglet, ses séries et son résumé
+                });
+              }
             });
           });
       });
 
-      // On fait défiler la grille jusqu'à aujourd'hui
-      const conteneur = document.querySelector('.grille-conteneur');
-      const actuelle = grille.querySelector('.ligne-titres .actuelle');
-      conteneur.scrollLeft = actuelle ? actuelle.offsetLeft - conteneur.clientWidth / 2 : 0;
+      // On fait défiler la grille jusqu'à aujourd'hui (sauf si on vient de toucher une case)
+      if (garderDefilement) {
+        conteneur.scrollLeft = defilement;
+      } else {
+        const actuelle = grille.querySelector('.ligne-titres .actuelle');
+        conteneur.scrollLeft = actuelle ? actuelle.offsetLeft - conteneur.clientWidth / 2 : 0;
+      }
     }
 
     // Boutons Quotidien / Semaine / Mois
