@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Habits Tracker</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      background-color: #fff7f5;
+      padding: 16px;
+    }
+
+    h1 {
+      background-color: #f8c1bb;
+      text-align: center;
+      padding: 12px;
+    }
+
+    h2 {
+      background-color: #e99b92;
+      text-align: center;
+      padding: 8px;
+    }
+
+    ul {
+      list-style: none;
+      padding: 0;
+    }
+
+    li {
+      background-color: white;
+      border: 1px solid #f8c1bb;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 8px;
+    }
+
+    input {
+      accent-color: #e99b92;
+      width: 18px;
+      height: 18px;
+    }
+
+    li:has(input:checked) {
+      text-decoration: line-through;
+      opacity: 0.5;
+    }
+  </style>
+</head>
+<body>
+  <h1>Habits Tracker</h1>
+
+  <h2>Aujourd'hui</h2>
+  <ul data-periode="jour">
+    <li><label><input type="checkbox"> Faire le lit</label></li>
+    <li><label><input type="checkbox"> Se brosser les dents (matin)</label></li>
+    <li><label><input type="checkbox"> Sortir poubelle pleines</label></li>
+    <li><label><input type="checkbox"> Ranger 10 minutes</label></li>
+    <li><label><input type="checkbox"> Marche 5000 pas</label></li>
+    <li><label><input type="checkbox"> Marche tapis 30-40 minutes</label></li>
+    <li><label><input type="checkbox"> Boire 2,5L d'eau</label></li>
+    <li><label><input type="checkbox"> Se brosser les dents (soir)</label></li>
+  </ul>
+
+  <h2>Cette semaine</h2>
+  <ul data-periode="semaine">
+    <li><label><input type="checkbox"> Laver serviettes</label></li>
+    <li><label><input type="checkbox"> Changer draps</label></li>
+    <li><label><input type="checkbox"> Ménage Salle de Bain</label></li>
+    <li><label><input type="checkbox"> Ménage sol</label></li>
+    <li><label><input type="checkbox"> Soin Cheveux Longs</label></li>
+  </ul>
+
+  <h2>Ce mois</h2>
+  <ul data-periode="mois">
+    <li><label><input type="checkbox"> Nettoyer Frigo</label></li>
+    <li><label><input type="checkbox"> Nettoyer poussières</label></li>
+    <li><label><input type="checkbox"> Nettoyer Machine à Laver</label></li>
+    <li><label><input type="checkbox"> Nettoyer placards</label></li>
+  </ul>
+
+  <script>
+    // Transforme une date en texte : 2026-12-19
+    function formaterDate(date) {
+      const annee = date.getFullYear();
+      const mois = String(date.getMonth() + 1).padStart(2, '0');
+      const jour = String(date.getDate()).padStart(2, '0');
+      return annee + '-' + mois + '-' + jour;
+    }
+
+    // Donne le nom de la sauvegarde selon la période
+    function cleDePeriode(periode) {
+      const aujourdhui = new Date();
+
+      if (periode === 'jour') {
+        return 'jour-' + formaterDate(aujourdhui);
+      }
+
+      if (periode === 'mois') {
+        return 'mois-' + formaterDate(aujourdhui).slice(0, 7);
+      }
+
+      // Semaine : on recule jusqu'au lundi
+      const lundi = new Date(aujourdhui);
+      const joursDepuisLundi = (aujourdhui.getDay() + 6) % 7;
+      lundi.setDate(aujourdhui.getDate() - joursDepuisLundi);
+      return 'semaine-' + formaterDate(lundi);
+    }
+
+    // Pour chaque liste (jour, semaine, mois)…
+    document.querySelectorAll('ul[data-periode]').forEach(function (liste) {
+      const cle = cleDePeriode(liste.dataset.periode);
+      const sauvegarde = JSON.parse(localStorage.getItem(cle)) || {};
+
+      // …on gère ses cases avec sa propre sauvegarde
+      liste.querySelectorAll('input[type="checkbox"]').forEach(function (caseACocher) {
+        const nom = caseACocher.parentElement.textContent.trim();
+        caseACocher.checked = sauvegarde[nom] === true;
+
+        caseACocher.addEventListener('change', function () {
+          sauvegarde[nom] = caseACocher.checked;
+          localStorage.setItem(cle, JSON.stringify(sauvegarde));
+        });
+      });
+    });
+  </script>
+</body>
+</html>
