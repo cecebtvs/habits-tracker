@@ -98,10 +98,24 @@
     }
 
     .valeur {
-      min-width: 70px;
-      text-align: center;
       font-size: 14px;
       color: #555;
+      white-space: nowrap;
+    }
+
+    /* Le champ où tu tapes le nombre (verres, pas…) */
+    .saisie-valeur {
+      width: 42px;
+      font-size: 15px;
+      text-align: center;
+      padding: 4px;
+      border: 1px solid #f8c1bb;
+      border-radius: 6px;
+    }
+
+    /* Plus large pour les grands nombres, comme les pas */
+    .saisie-valeur.large {
+      width: 72px;
     }
 
     /* ---------- Titre avec flèches ---------- */
@@ -330,11 +344,15 @@
     }
 
     .champ-objectif {
-      width: 70px;
+      width: 64px;
     }
 
     .champ-unite {
-      width: 70px;
+      width: 56px;
+    }
+
+    .champ-increment {
+      width: 48px;
     }
 
     .supprimer {
@@ -753,7 +771,7 @@
         { nom: 'Se brosser les dents (soir)', categorie: 'Soin' },
         { nom: 'Marche 5000 pas', categorie: 'Santé' },
         { nom: 'Marche tapis 30-40 minutes', categorie: 'Santé' },
-        { nom: "Boire 2,5L d'eau", categorie: 'Santé', objectif: 10, unite: 'verres' }
+        { nom: "Boire 2,5L d'eau", categorie: 'Santé', objectif: 2.5, unite: 'L', increment: 0.75 }
       ],
       semaine: [
         { nom: 'Laver serviettes', categorie: 'Maison' },
@@ -834,6 +852,29 @@
 
       enregistrerHabitudes();
       localStorage.setItem('maj-2026-12-20', 'faite');
+    }
+
+    // Mise à jour du 20 décembre (2) : l'eau se compte en litres, par gourde de 0,75 L.
+    // Les anciens verres de 25 cl sont convertis en litres.
+    if (!localStorage.getItem('maj-2026-12-20-eau')) {
+      const eau = habitudes.jour.find(function (h) { return h.nom === "Boire 2,5L d'eau"; });
+      if (eau && eau.objectif === 10 && eau.unite === 'verres') {
+        eau.objectif = 2.5;
+        eau.unite = 'L';
+        eau.increment = 0.75;
+        for (let i = 0; i < localStorage.length; i++) {
+          const cle = localStorage.key(i);
+          if (cle.startsWith('jour-')) {
+            const coches = JSON.parse(localStorage.getItem(cle));
+            if (typeof coches[eau.nom] === 'number') {
+              coches[eau.nom] = arrondir(coches[eau.nom] * 0.25);
+              localStorage.setItem(cle, JSON.stringify(coches));
+            }
+          }
+        }
+      }
+      enregistrerHabitudes();
+      localStorage.setItem('maj-2026-12-20-eau', 'faite');
     }
 
     enregistrerHabitudes();
@@ -993,7 +1034,22 @@
       });
     }
 
-    // La valeur d'un compteur (par exemple 3 verres)
+    // Arrondit à 2 chiffres après la virgule (0,75 × 3 = 2,25 et pas 2,2500000001)
+    function arrondir(nombre) {
+      return Math.round(nombre * 100) / 100;
+    }
+
+    // Affiche un nombre à la française : 2.25 → « 2,25 »
+    function afficherNombre(nombre) {
+      return String(nombre).replace('.', ',');
+    }
+
+    // Lit un nombre tapé, avec une virgule ou un point : « 2,5 » → 2.5
+    function lireNombre(texte) {
+      return parseFloat(String(texte).replace(',', '.'));
+    }
+
+    // La valeur d'un compteur (par exemple 1,5 L)
     function valeurDe(habitude, coches) {
       const valeur = coches[habitude.nom];
       if (valeur === true) return habitude.objectif;
@@ -1150,29 +1206,51 @@
         li.classList.add('ligne-compteur');
         const valeur = valeurDe(habitude, coches);
 
-        function changerValeur(ecart) {
-          coches[habitude.nom] = Math.max(0, valeur + ecart);
+        const increment = habitude.increment || 1;
+
+        function changerValeur(sens) {
+          coches[habitude.nom] = Math.max(0, arrondir(valeur + sens * increment));
           enregistrerCoches(periode, coches, dateAffichee[periode]);
           afficher(periode);
         }
 
-        const moins = document.createElement('button');
-        moins.className = 'bouton-compteur';
-        moins.textContent = '−';
-        moins.addEventListener('click', function () { changerValeur(-1); });
+        // Un champ pour taper directement le nombre (même au-dessus de l'objectif)
+        const saisie = document.createElement('input');
+        saisie.type = 'text';
+        saisie.inputMode = 'decimal';
+        saisie.className = 'saisie-valeur';
+        saisie.value = afficherNombre(valeur);
+        saisie.addEventListener('change', function () {
+          coches[habitude.nom] = Math.max(0, arrondir(lireNombre(saisie.value) || 0));
+          enregistrerCoches(periode, coches, dateAffichee[periode]);
+          afficher(periode);
+        });
 
         const texte = document.createElement('span');
         texte.className = 'valeur';
-        texte.textContent = valeur + '/' + habitude.objectif + (habitude.unite ? ' ' + habitude.unite : '');
-
-        const plus = document.createElement('button');
-        plus.className = 'bouton-compteur';
-        plus.textContent = '+';
-        plus.addEventListener('click', function () { changerValeur(1); });
+        texte.textContent = '/ ' + afficherNombre(habitude.objectif) + (habitude.unite ? ' ' + habitude.unite : '');
 
         const controles = document.createElement('div');
         controles.className = 'controles';
-        controles.append(moins, texte, plus);
+
+        // Petit objectif (10 verres…) : boutons − et + en plus du champ.
+        // Grand objectif (5000 pas…) : seulement le champ, les boutons ne serviraient à rien.
+        if (habitude.objectif / increment <= 20) {
+          const moins = document.createElement('button');
+          moins.className = 'bouton-compteur';
+          moins.textContent = '−';
+          moins.addEventListener('click', function () { changerValeur(-1); });
+
+          const plus = document.createElement('button');
+          plus.className = 'bouton-compteur';
+          plus.textContent = '+';
+          plus.addEventListener('click', function () { changerValeur(1); });
+
+          controles.append(moins, saisie, texte, plus);
+        } else {
+          saisie.classList.add('large');
+          controles.append(saisie, texte);
+        }
 
         li.append(nom);
         if (flamme) li.append(flamme);
@@ -1259,11 +1337,11 @@
       });
 
       const champObjectif = document.createElement('input');
-      champObjectif.type = 'number';
-      champObjectif.min = '1';
+      champObjectif.type = 'text';
+      champObjectif.inputMode = 'decimal';
       champObjectif.placeholder = 'Objectif';
       champObjectif.className = 'champ-objectif';
-      champObjectif.value = habitude.objectif || '';
+      champObjectif.value = habitude.objectif ? afficherNombre(habitude.objectif) : '';
 
       const champUnite = document.createElement('input');
       champUnite.type = 'text';
@@ -1272,7 +1350,7 @@
       champUnite.value = habitude.unite || '';
 
       champObjectif.addEventListener('change', function () {
-        const nombre = parseInt(champObjectif.value, 10);
+        const nombre = lireNombre(champObjectif.value);
         if (nombre > 0) {
           habitude.objectif = nombre;
         } else {
@@ -1287,7 +1365,25 @@
         enregistrerHabitudes();
       });
 
-      rangeeDetails.append(champCategorie, champObjectif, champUnite);
+      // De combien avancent les boutons + et − (1 par défaut, 0,75 pour une gourde…)
+      const champIncrement = document.createElement('input');
+      champIncrement.type = 'text';
+      champIncrement.inputMode = 'decimal';
+      champIncrement.placeholder = 'Pas';
+      champIncrement.className = 'champ-increment';
+      champIncrement.value = habitude.increment ? afficherNombre(habitude.increment) : '';
+      champIncrement.addEventListener('change', function () {
+        const nombre = lireNombre(champIncrement.value);
+        if (nombre > 0 && nombre !== 1) {
+          habitude.increment = nombre;
+        } else {
+          delete habitude.increment;
+          champIncrement.value = '';
+        }
+        enregistrerHabitudes();
+      });
+
+      rangeeDetails.append(champCategorie, champObjectif, champUnite, champIncrement);
       li.append(rangeeNom, rangeeDetails);
 
       // Rangée 3 (quotidien seulement) : les jours où l'habitude est prévue
