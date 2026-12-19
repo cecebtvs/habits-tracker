@@ -82,6 +82,11 @@
   </ul>
 
   <script>
+    // Active le service worker (installation et fonctionnement hors ligne)
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js');
+    }
+
     // Transforme une date en texte : 2026-12-19
     function formaterDate(date) {
       const annee = date.getFullYear();
