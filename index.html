@@ -10,6 +10,7 @@
       font-family: sans-serif;
       background-color: #fff7f5;
       padding: 16px;
+      padding-bottom: 90px;
     }
 
     h1 {
@@ -37,7 +38,7 @@
       margin-bottom: 8px;
     }
 
-    input {
+    input[type="checkbox"] {
       accent-color: #e99b92;
       width: 18px;
       height: 18px;
@@ -50,22 +51,14 @@
 
     /* ---------- Onglets ---------- */
 
-    /* Laisse de la place en bas pour la barre d'onglets */
-    body {
-      padding-bottom: 90px;
-    }
-
-    /* Par défaut, toutes les sections sont cachées… */
     .onglet {
       display: none;
     }
 
-    /* …sauf celle qui a la classe "actif" */
     .onglet.actif {
       display: block;
     }
 
-    /* La barre fixée en bas de l'écran */
     .barre-onglets {
       position: fixed;
       bottom: 0;
@@ -77,7 +70,6 @@
       padding-bottom: 8px;
     }
 
-    /* Chaque bouton prend la même largeur */
     .barre-onglets button {
       flex: 1;
       background: none;
@@ -87,14 +79,12 @@
       color: #999;
     }
 
-    /* L'icône, au-dessus du texte */
     .barre-onglets .icone {
       display: block;
       font-size: 24px;
       filter: grayscale(1);
     }
 
-    /* L'onglet sélectionné est en rose et en couleur */
     .barre-onglets button.actif {
       color: #e99b92;
       font-weight: bold;
@@ -106,7 +96,6 @@
 
     /* ---------- Résumé de progression ---------- */
 
-    /* La carte qui contient le cercle et le message */
     .resume {
       display: flex;
       align-items: center;
@@ -118,7 +107,6 @@
       margin-bottom: 16px;
     }
 
-    /* Le cercle : un dégradé "en camembert" rempli jusqu'à --pct */
     .cercle {
       --pct: 0%;
       width: 80px;
@@ -130,7 +118,6 @@
       flex-shrink: 0;
     }
 
-    /* Le rond blanc au centre, qui transforme le camembert en anneau */
     .compteur {
       width: 62px;
       height: 62px;
@@ -146,27 +133,92 @@
       margin: 0;
       font-size: 16px;
     }
+
+    /* ---------- Mode modification ---------- */
+
+    /* En mode modification, on cache le résumé… */
+    .edition .resume {
+      display: none;
+    }
+
+    /* …et on montre le formulaire d'ajout, caché le reste du temps */
+    .ajout {
+      display: none;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .edition .ajout {
+      display: flex;
+    }
+
+    .ajout input {
+      flex: 1;
+      font-size: 16px;
+      padding: 10px;
+      border: 1px solid #f8c1bb;
+      border-radius: 8px;
+    }
+
+    .ajout button {
+      background-color: #e99b92;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 15px;
+    }
+
+    /* Une habitude en mode modification : champ de texte + bouton ✕ */
+    .ligne-edition {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .champ-nom {
+      flex: 1;
+      font-size: 16px;
+      padding: 6px 8px;
+      border: 1px solid #f8c1bb;
+      border-radius: 6px;
+    }
+
+    .supprimer {
+      background: none;
+      border: none;
+      font-size: 20px;
+      color: #e99b92;
+    }
+
+    .bouton-modifier {
+      display: block;
+      margin: 12px auto 0;
+      background: none;
+      color: #e99b92;
+      border: 1px solid #e99b92;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 15px;
+    }
   </style>
 </head>
 <body>
   <h1>Habits Tracker</h1>
 
+  <!-- Chaque onglet a le même modèle : titre, résumé, formulaire d'ajout, liste, bouton -->
   <section class="onglet actif" id="jour">
     <h2>Aujourd'hui</h2>
     <div class="resume">
       <div class="cercle"><span class="compteur">0/0</span></div>
       <p class="message"></p>
     </div>
-    <ul data-periode="jour">
-      <li><label><input type="checkbox"> Faire le lit</label></li>
-      <li><label><input type="checkbox"> Se brosser les dents (matin)</label></li>
-      <li><label><input type="checkbox"> Sortir poubelle pleines</label></li>
-      <li><label><input type="checkbox"> Ranger 10 minutes</label></li>
-      <li><label><input type="checkbox"> Marche 5000 pas</label></li>
-      <li><label><input type="checkbox"> Marche tapis 30-40 minutes</label></li>
-      <li><label><input type="checkbox"> Boire 2,5L d'eau</label></li>
-      <li><label><input type="checkbox"> Se brosser les dents (soir)</label></li>
-    </ul>
+    <form class="ajout">
+      <input type="text" placeholder="Nouvelle habitude">
+      <button type="submit">Ajouter</button>
+    </form>
+    <ul></ul>
+    <button class="bouton-modifier">✏️ Modifier la liste</button>
   </section>
 
   <section class="onglet" id="semaine">
@@ -175,13 +227,12 @@
       <div class="cercle"><span class="compteur">0/0</span></div>
       <p class="message"></p>
     </div>
-    <ul data-periode="semaine">
-      <li><label><input type="checkbox"> Laver serviettes</label></li>
-      <li><label><input type="checkbox"> Changer draps</label></li>
-      <li><label><input type="checkbox"> Ménage Salle de Bain</label></li>
-      <li><label><input type="checkbox"> Ménage sol</label></li>
-      <li><label><input type="checkbox"> Soin Cheveux Longs</label></li>
-    </ul>
+    <form class="ajout">
+      <input type="text" placeholder="Nouvelle habitude">
+      <button type="submit">Ajouter</button>
+    </form>
+    <ul></ul>
+    <button class="bouton-modifier">✏️ Modifier la liste</button>
   </section>
 
   <section class="onglet" id="mois">
@@ -190,12 +241,12 @@
       <div class="cercle"><span class="compteur">0/0</span></div>
       <p class="message"></p>
     </div>
-    <ul data-periode="mois">
-      <li><label><input type="checkbox"> Nettoyer Frigo</label></li>
-      <li><label><input type="checkbox"> Nettoyer poussières</label></li>
-      <li><label><input type="checkbox"> Nettoyer Machine à Laver</label></li>
-      <li><label><input type="checkbox"> Nettoyer placards</label></li>
-    </ul>
+    <form class="ajout">
+      <input type="text" placeholder="Nouvelle habitude">
+      <button type="submit">Ajouter</button>
+    </form>
+    <ul></ul>
+    <button class="bouton-modifier">✏️ Modifier la liste</button>
   </section>
 
   <!-- La barre d'onglets en bas de l'écran -->
@@ -216,6 +267,44 @@
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js');
     }
+
+    // ---------- 1. La liste des habitudes ----------
+
+    // Les habitudes de départ, utilisées seulement au tout premier lancement
+    const HABITUDES_DE_DEPART = {
+      jour: [
+        'Faire le lit',
+        'Se brosser les dents (matin)',
+        'Sortir poubelle pleines',
+        'Ranger 10 minutes',
+        'Marche 5000 pas',
+        'Marche tapis 30-40 minutes',
+        "Boire 2,5L d'eau",
+        'Se brosser les dents (soir)'
+      ],
+      semaine: [
+        'Laver serviettes',
+        'Changer draps',
+        'Ménage Salle de Bain',
+        'Ménage sol',
+        'Soin Cheveux Longs'
+      ],
+      mois: [
+        'Nettoyer Frigo',
+        'Nettoyer poussières',
+        'Nettoyer Machine à Laver',
+        'Nettoyer placards'
+      ]
+    };
+
+    // On charge ta liste enregistrée, ou celle de départ si elle n'existe pas encore
+    let habitudes = JSON.parse(localStorage.getItem('liste-habitudes')) || HABITUDES_DE_DEPART;
+
+    function enregistrerHabitudes() {
+      localStorage.setItem('liste-habitudes', JSON.stringify(habitudes));
+    }
+
+    // ---------- 2. Les coches, une sauvegarde par période ----------
 
     // Transforme une date en texte : 2026-12-19
     function formaterDate(date) {
@@ -244,17 +333,24 @@
       return 'semaine-' + formaterDate(lundi);
     }
 
-    // ---------- Résumé de progression ----------
+    function chargerCoches(periode) {
+      return JSON.parse(localStorage.getItem(cleDePeriode(periode))) || {};
+    }
+
+    function enregistrerCoches(periode, coches) {
+      localStorage.setItem(cleDePeriode(periode), JSON.stringify(coches));
+    }
+
+    // ---------- 3. Le résumé de progression ----------
+
     function mettreAJourResume(section) {
       const total = section.querySelectorAll('input[type="checkbox"]').length;
       const faites = section.querySelectorAll('input[type="checkbox"]:checked').length;
       const pourcentage = total === 0 ? 0 : (faites / total) * 100;
 
-      // On remplit le cercle et on écrit le compteur
       section.querySelector('.cercle').style.setProperty('--pct', pourcentage + '%');
       section.querySelector('.compteur').textContent = faites + '/' + total;
 
-      // On choisit le message selon l'avancement
       let message;
       if (faites === 0) {
         message = "C'est parti !";
@@ -266,38 +362,121 @@
       section.querySelector('.message').textContent = message;
     }
 
-    // Pour chaque liste (jour, semaine, mois)…
-    document.querySelectorAll('ul[data-periode]').forEach(function (liste) {
-      const cle = cleDePeriode(liste.dataset.periode);
-      const sauvegarde = JSON.parse(localStorage.getItem(cle)) || {};
+    // ---------- 4. Afficher la liste d'un onglet ----------
 
-      // …on gère ses cases avec sa propre sauvegarde
-      liste.querySelectorAll('input[type="checkbox"]').forEach(function (caseACocher) {
-        const nom = caseACocher.parentElement.textContent.trim();
-        caseACocher.checked = sauvegarde[nom] === true;
+    // Le JavaScript fabrique maintenant lui-même chaque <li>
+    function afficher(periode) {
+      const section = document.getElementById(periode);
+      const liste = section.querySelector('ul');
+      const enModification = section.classList.contains('edition');
+      const coches = chargerCoches(periode);
 
-        caseACocher.addEventListener('change', function () {
-          sauvegarde[nom] = caseACocher.checked;
-          localStorage.setItem(cle, JSON.stringify(sauvegarde));
-          mettreAJourResume(liste.closest('.onglet'));
-        });
+      // On vide la liste avant de la reconstruire
+      liste.innerHTML = '';
+
+      habitudes[periode].forEach(function (nom, position) {
+        const li = document.createElement('li');
+
+        if (enModification) {
+          // Mode modification : un champ pour renommer, un bouton pour supprimer
+          li.classList.add('ligne-edition');
+
+          const champ = document.createElement('input');
+          champ.type = 'text';
+          champ.value = nom;
+          champ.className = 'champ-nom';
+          champ.addEventListener('change', function () {
+            const nouveauNom = champ.value.trim();
+            if (nouveauNom === '') {
+              champ.value = nom;
+              return;
+            }
+            habitudes[periode][position] = nouveauNom;
+            enregistrerHabitudes();
+
+            // On garde la coche si l'habitude était déjà faite
+            if (coches[nom]) {
+              coches[nouveauNom] = true;
+              delete coches[nom];
+              enregistrerCoches(periode, coches);
+            }
+            afficher(periode);
+          });
+
+          const boutonSupprimer = document.createElement('button');
+          boutonSupprimer.textContent = '✕';
+          boutonSupprimer.className = 'supprimer';
+          boutonSupprimer.addEventListener('click', function () {
+            habitudes[periode].splice(position, 1);
+            enregistrerHabitudes();
+            afficher(periode);
+          });
+
+          li.append(champ, boutonSupprimer);
+        } else {
+          // Mode normal : une case à cocher et le nom
+          const label = document.createElement('label');
+          const caseACocher = document.createElement('input');
+          caseACocher.type = 'checkbox';
+          caseACocher.checked = coches[nom] === true;
+          caseACocher.addEventListener('change', function () {
+            coches[nom] = caseACocher.checked;
+            enregistrerCoches(periode, coches);
+            mettreAJourResume(section);
+          });
+
+          label.append(caseACocher, ' ' + nom);
+          li.append(label);
+        }
+
+        liste.append(li);
       });
+
+      mettreAJourResume(section);
+    }
+
+    // ---------- 5. Les boutons de chaque onglet ----------
+
+    document.querySelectorAll('.onglet').forEach(function (section) {
+      const periode = section.id;
+      const boutonModifier = section.querySelector('.bouton-modifier');
+      const formulaire = section.querySelector('.ajout');
+      const champAjout = formulaire.querySelector('input');
+
+      // « Modifier la liste » / « Terminé »
+      boutonModifier.addEventListener('click', function () {
+        section.classList.toggle('edition');
+        if (section.classList.contains('edition')) {
+          boutonModifier.textContent = '✓ Terminé';
+        } else {
+          boutonModifier.textContent = '✏️ Modifier la liste';
+        }
+        afficher(periode);
+      });
+
+      // « Ajouter »
+      formulaire.addEventListener('submit', function (evenement) {
+        evenement.preventDefault(); // empêche la page de se recharger
+        const nom = champAjout.value.trim();
+        if (nom !== '' && !habitudes[periode].includes(nom)) {
+          habitudes[periode].push(nom);
+          enregistrerHabitudes();
+        }
+        champAjout.value = '';
+        afficher(periode);
+      });
+
+      // Premier affichage
+      afficher(periode);
     });
 
-    // Au démarrage, on calcule le résumé de chaque onglet
-    document.querySelectorAll('.onglet').forEach(mettreAJourResume);
+    // ---------- 6. Les onglets ----------
 
-    // ---------- Onglets ----------
-    const boutons = document.querySelectorAll('.barre-onglets button');
-
-    boutons.forEach(function (bouton) {
+    document.querySelectorAll('.barre-onglets button').forEach(function (bouton) {
       bouton.addEventListener('click', function () {
-        // 1. On retire "actif" de tous les boutons et de toutes les sections
         document.querySelectorAll('.actif').forEach(function (element) {
           element.classList.remove('actif');
         });
-
-        // 2. On ajoute "actif" au bouton touché et à sa section
         bouton.classList.add('actif');
         document.getElementById(bouton.dataset.cible).classList.add('actif');
       });
