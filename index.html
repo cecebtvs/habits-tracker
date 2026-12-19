@@ -103,6 +103,49 @@
     .barre-onglets button.actif .icone {
       filter: none;
     }
+
+    /* ---------- Résumé de progression ---------- */
+
+    /* La carte qui contient le cercle et le message */
+    .resume {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      background-color: white;
+      border: 1px solid #f8c1bb;
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    /* Le cercle : un dégradé "en camembert" rempli jusqu'à --pct */
+    .cercle {
+      --pct: 0%;
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      background: conic-gradient(#e99b92 var(--pct), #fbe3e0 0);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    /* Le rond blanc au centre, qui transforme le camembert en anneau */
+    .compteur {
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      background-color: white;
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      font-weight: bold;
+    }
+
+    .message {
+      margin: 0;
+      font-size: 16px;
+    }
   </style>
 </head>
 <body>
@@ -110,6 +153,10 @@
 
   <section class="onglet actif" id="jour">
     <h2>Aujourd'hui</h2>
+    <div class="resume">
+      <div class="cercle"><span class="compteur">0/0</span></div>
+      <p class="message"></p>
+    </div>
     <ul data-periode="jour">
       <li><label><input type="checkbox"> Faire le lit</label></li>
       <li><label><input type="checkbox"> Se brosser les dents (matin)</label></li>
@@ -124,6 +171,10 @@
 
   <section class="onglet" id="semaine">
     <h2>Cette semaine</h2>
+    <div class="resume">
+      <div class="cercle"><span class="compteur">0/0</span></div>
+      <p class="message"></p>
+    </div>
     <ul data-periode="semaine">
       <li><label><input type="checkbox"> Laver serviettes</label></li>
       <li><label><input type="checkbox"> Changer draps</label></li>
@@ -135,6 +186,10 @@
 
   <section class="onglet" id="mois">
     <h2>Ce mois</h2>
+    <div class="resume">
+      <div class="cercle"><span class="compteur">0/0</span></div>
+      <p class="message"></p>
+    </div>
     <ul data-periode="mois">
       <li><label><input type="checkbox"> Nettoyer Frigo</label></li>
       <li><label><input type="checkbox"> Nettoyer poussières</label></li>
@@ -189,6 +244,28 @@
       return 'semaine-' + formaterDate(lundi);
     }
 
+    // ---------- Résumé de progression ----------
+    function mettreAJourResume(section) {
+      const total = section.querySelectorAll('input[type="checkbox"]').length;
+      const faites = section.querySelectorAll('input[type="checkbox"]:checked').length;
+      const pourcentage = total === 0 ? 0 : (faites / total) * 100;
+
+      // On remplit le cercle et on écrit le compteur
+      section.querySelector('.cercle').style.setProperty('--pct', pourcentage + '%');
+      section.querySelector('.compteur').textContent = faites + '/' + total;
+
+      // On choisit le message selon l'avancement
+      let message;
+      if (faites === 0) {
+        message = "C'est parti !";
+      } else if (faites < total) {
+        message = 'Continue comme ça 💪';
+      } else {
+        message = 'Tout est fait, bravo ! 🎉';
+      }
+      section.querySelector('.message').textContent = message;
+    }
+
     // Pour chaque liste (jour, semaine, mois)…
     document.querySelectorAll('ul[data-periode]').forEach(function (liste) {
       const cle = cleDePeriode(liste.dataset.periode);
@@ -202,9 +279,13 @@
         caseACocher.addEventListener('change', function () {
           sauvegarde[nom] = caseACocher.checked;
           localStorage.setItem(cle, JSON.stringify(sauvegarde));
+          mettreAJourResume(liste.closest('.onglet'));
         });
       });
     });
+
+    // Au démarrage, on calcule le résumé de chaque onglet
+    document.querySelectorAll('.onglet').forEach(mettreAJourResume);
 
     // ---------- Onglets ----------
     const boutons = document.querySelectorAll('.barre-onglets button');
