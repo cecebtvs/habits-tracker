@@ -49,8 +49,27 @@
       height: 18px;
     }
 
-    li:has(input:checked) {
+    /* Toute la carte est cliquable : le label la remplit entièrement */
+    li:has(label) {
+      padding: 0;
+    }
+
+    li label {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px;
+      cursor: pointer;
+    }
+
+    /* Seuls le nom et la case sont barrés et estompés, pas la flamme */
+    li:has(input:checked) .nom {
       text-decoration: line-through;
+      opacity: 0.5;
+    }
+
+    li:has(input:checked) input[type="checkbox"] {
       opacity: 0.5;
     }
 
@@ -95,6 +114,7 @@
     /* ---------- Séries ---------- */
 
     .flamme {
+      margin-left: auto;
       font-size: 13px;
       color: #c97a70;
       white-space: nowrap;
@@ -925,16 +945,20 @@
         enregistrerCoches(periode, coches, dateAffichee[periode]);
         afficher(periode); // on réaffiche pour mettre à jour le résumé et les séries
       });
-      label.append(caseACocher, ' ' + habitude.nom);
-      li.append(label);
+      const nom = document.createElement('span');
+      nom.className = 'nom';
+      nom.textContent = habitude.nom;
+      label.append(caseACocher, nom);
 
       const serie = serieHabitude(periode, habitude.nom);
       if (serie >= 2) {
         const flamme = document.createElement('span');
         flamme.className = 'flamme';
         flamme.textContent = '🔥 ' + serie;
-        li.append(flamme);
+        label.append(flamme);
       }
+
+      li.append(label);
       return li;
     }
 
